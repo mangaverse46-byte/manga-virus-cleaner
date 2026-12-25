@@ -1,0 +1,5 @@
+aiogram>=3.7,<4
+opencv-python-headless
+easyocr
+numpy
+python-dotenv
