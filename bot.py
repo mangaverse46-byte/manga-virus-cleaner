@@ -21,7 +21,7 @@ if not BOT_TOKEN:
 
 MAX_IMAGE_SIZE = 15 * 1024 * 1024
 MAX_PDF_SIZE = 20 * 1024 * 1024
-MAX_PDF_PAGES = 30
+MAX_PDF_PAGES = 20
 MAX_OUTPUT_SIZE = 45 * 1024 * 1024
 
 logging.basicConfig(
@@ -82,12 +82,10 @@ async def clean_pdf(input_path: str, output_path: str, status: Message) -> tuple
     try:
         if total_pages == 0:
             raise ValueError("ملف PDF لا يحتوي على صفحات.")
-        if total_pages > MAX_PDF_PAGES:
-            raise ValueError(
-                f"عدد الصفحات {total_pages}، والحد المسموح {MAX_PDF_PAGES} صفحة."
-            )
+        pages_to_process = min(total_pages, MAX_PDF_PAGES)
 
-        for index, page in enumerate(source_pdf):
+        for index in range(pages_to_process):
+            page = source_pdf.load_page(index)
             page_path = os.path.join(os.path.dirname(output_path), f"page_{index + 1}.png")
             cleaned_path = os.path.join(
                 os.path.dirname(output_path), f"cleaned_{index + 1}.png"
@@ -118,7 +116,7 @@ async def clean_pdf(input_path: str, output_path: str, status: Message) -> tuple
 
             await status.edit_text(
                 f"🧹 تنظيف ملف PDF...\n"
-                f"📄 الصفحات: {index + 1}/{total_pages}\n"
+                f"📄 الصفحات المعالجة: {index + 1}/{pages_to_process}\n"
                 f"🔎 النصوص المكتشفة: {total_detections}"
             )
 
@@ -126,7 +124,7 @@ async def clean_pdf(input_path: str, output_path: str, status: Message) -> tuple
             os.remove(cleaned_path)
 
         output_pdf.save(output_path, garbage=4, deflate=True)
-        return total_pages, total_detections
+        return pages_to_process, total_detections
     finally:
         source_pdf.close()
         output_pdf.close()
@@ -138,7 +136,7 @@ async def start(message: Message):
         "👋 أهلاً بك في Manga Virus Cleaner\n\n"
         "أرسل صورة مانغا أو مانهوا، أو ملف PDF يحتوي على صفحات مانغا.\n"
         "سأحاول إزالة الكتابة الإنجليزية وإرجاع الصورة أو PDF بعد التنظيف.\n\n"
-        f"📄 حد PDF: {MAX_PDF_PAGES} صفحة و20 MB.\n"
+        f"📄 تتم معالجة أول {MAX_PDF_PAGES} صفحة فقط من PDF (20 MB كحد للحجم).\n"
         "⚠️ هذه نسخة أولية وقد لا تنظف الخلفيات المعقدة بشكل مثالي."
     )
 
@@ -202,7 +200,7 @@ async def handle_media(message: Message):
                     FSInputFile(output_path, filename=output_name),
                     caption=(
                         "✅ انتهى تنظيف ملف PDF\n"
-                        f"📄 عدد الصفحات: {pages}\n"
+                        f"📄 الصفحات التي تمت معالجتها: {pages}\n"
                         f"🔎 مناطق النص المكتشفة: {count}\n"
                         "Manga Virus Cleaner"
                     ),
